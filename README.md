@@ -1,7 +1,7 @@
 BPM Library: Array
 ==================
 
-Basic array manipulation functions for Bash.
+Basic array manipulation functions for Bash. Uses [bpm](https://github.com/bpm-rocks/bpm) for packaging.
 
 
 Installation
