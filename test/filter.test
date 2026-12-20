@@ -15,6 +15,10 @@ removeAnimals() {
     return 0
 }
 
+oneArgument() {
+    [[ "$#" -eq 1 && "$1" == "a b" ]]
+}
+
 unittest::setup() {
     . ../libarray
 }
@@ -34,4 +38,59 @@ unittest::case::filtered-all() {
     array::filter result removeAnimals moose cow cat dog
     [[ "${#result[@]}" == 0 ]] || return 1
     [[ -z "${result-}" ]]
+}
+
+unittest::case::empty-list() {
+    local result
+
+    result="whatever"
+    array::filter result removeAnimals
+    [[ "${#result[@]}" == 0 ]] || return 1
+    [[ -z "${result-}" ]]
+}
+
+unittest::case::kept-all() {
+    local result
+
+    array::filter result true "a b" "" "%s" || return 1
+    [[ "${#result[@]}" == 3 ]] || return 1
+    [[ "${result[0]}" == "a b" ]] || return 1
+    [[ "${result[1]}" == "" ]] || return 1
+    [[ "${result[2]}" == "%s" ]]
+}
+
+unittest::case::filter-gets-one-argument() {
+    local result
+
+    array::filter result oneArgument "a b" "a" || return 1
+    [[ "${#result[@]}" == 1 ]] || return 1
+    [[ "${result[0]}" == "a b" ]]
+}
+
+unittest::case::target-named-like-a-local() {
+    local filter result returnCode target
+
+    array::filter filter removeAnimals a dog || return 1
+    array::filter result removeAnimals cat b || return 1
+    array::filter returnCode removeAnimals c || return 1
+    array::filter target removeAnimals d e || return 1
+    [[ "${filter[*]}" == "a" ]] || return 1
+    [[ "${result[*]}" == "b" ]] || return 1
+    [[ "${returnCode[*]}" == "c" ]] || return 1
+    [[ "${target[*]}" == "d e" ]]
+}
+
+unittest::case::invalid-target-not-evaluated() {
+    local injected
+
+    injected=""
+    array::filter 'z[injected=1]' true a 2> /dev/null && return 1
+    [[ -z "$injected" ]]
+}
+
+unittest::case::invalid-target-names() {
+    array::filter "" true a 2> /dev/null && return 1
+    array::filter "bad name" true a 2> /dev/null && return 1
+
+    return 0
 }
