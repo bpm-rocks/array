@@ -37,3 +37,82 @@ unittest::case::no-delimiter() {
     array::join result "" one two || return 1
     [[ "$result" == "onetwo" ]]
 }
+
+unittest::case::percent-delimiter() {
+    local result
+
+    array::join result "%s" one two || return 1
+    [[ "$result" == "one%stwo" ]]
+}
+
+unittest::case::percent-number-delimiter() {
+    local result
+
+    array::join result "%d" one two three || return 1
+    [[ "$result" == "one%dtwo%dthree" ]]
+}
+
+unittest::case::lone-percent-delimiter() {
+    local result
+
+    array::join result "%" one two || return 1
+    [[ "$result" == "one%two" ]]
+}
+
+unittest::case::backslash-delimiter() {
+    local result
+
+    array::join result '\t' one two || return 1
+    [[ "$result" == 'one\ttwo' ]]
+}
+
+unittest::case::hyphen-delimiter() {
+    local result
+
+    array::join result "-" one two || return 1
+    [[ "$result" == "one-two" ]]
+}
+
+unittest::case::option-like-delimiter() {
+    local result
+
+    array::join result "-v x" one two || return 1
+    [[ "$result" == "one-v xtwo" ]]
+}
+
+unittest::case::special-elements() {
+    local result
+
+    array::join result , "%s" '\n' "a b" "" || return 1
+    [[ "$result" == '%s,\n,a b,' ]]
+}
+
+unittest::case::target-named-like-a-local() {
+    local format joiner result target
+
+    array::join format : g h || return 1
+    array::join joiner , a b || return 1
+    array::join result / c d || return 1
+    array::join target + e f || return 1
+    [[ "$format" == "g:h" ]] || return 1
+    [[ "$joiner" == "a,b" ]] || return 1
+    [[ "$result" == "c/d" ]] || return 1
+    [[ "$target" == "e+f" ]]
+}
+
+unittest::case::invalid-target-not-evaluated() {
+    local injected
+
+    injected=""
+    array::join 'z[injected=1]' , a b 2> /dev/null && return 1
+    [[ -z "$injected" ]]
+}
+
+unittest::case::invalid-target-names() {
+    array::join "" , a 2> /dev/null && return 1
+    array::join "bad name" , a 2> /dev/null && return 1
+    array::join "1abc" , a 2> /dev/null && return 1
+    array::join "a-b" , a 2> /dev/null && return 1
+
+    return 0
+}

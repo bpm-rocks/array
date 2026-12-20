@@ -46,3 +46,54 @@ unittest::case::no-array() {
     array::indexOf result one && return 1
     [[ "$result" == "before" ]]
 }
+
+unittest::case::needle-is-not-a-pattern() {
+    local result
+
+    result="before"
+    array::indexOf result "o*" one two && return 1
+    [[ "$result" == "before" ]]
+}
+
+unittest::case::empty-needle() {
+    local result
+
+    array::indexOf result "" one "" three || return 1
+    [[ "$result" -eq 1 ]]
+}
+
+unittest::case::first-match-wins() {
+    local result
+
+    array::indexOf result two one two two || return 1
+    [[ "$result" -eq 1 ]]
+}
+
+unittest::case::target-named-like-a-local() {
+    local check index needle target
+
+    array::indexOf check b a b || return 1
+    array::indexOf index c a b c || return 1
+    array::indexOf needle a a || return 1
+    array::indexOf target d a b c d || return 1
+    [[ "$check" -eq 1 ]] || return 1
+    [[ "$index" -eq 2 ]] || return 1
+    [[ "$needle" -eq 0 ]] || return 1
+    [[ "$target" -eq 3 ]]
+}
+
+unittest::case::invalid-target-not-evaluated() {
+    local injected
+
+    injected=""
+    array::indexOf 'z[injected=1]' a a 2> /dev/null && return 1
+    [[ -z "$injected" ]]
+}
+
+unittest::case::invalid-target-names() {
+    array::indexOf "" a a 2> /dev/null && return 1
+    array::indexOf "bad name" a a 2> /dev/null && return 1
+    array::indexOf "1abc" a a 2> /dev/null && return 1
+
+    return 0
+}
