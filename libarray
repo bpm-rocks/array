@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+# bpm is found on PATH at runtime, so ShellCheck can not follow it.
+# shellcheck disable=SC1091
 . bpm
 bpm::include assign
 bpm::include strict
@@ -72,7 +74,8 @@ array::contains() {
 #   # empty array in strict mode.
 #   echo "${filtered[@]-}"
 #
-# Returns nothing.
+# Returns nothing. Returns false (1) without assigning anything when the
+# variable name is not a plain variable name.
 array::filter() {
     local filter result returnCode target
 
@@ -81,6 +84,12 @@ array::filter() {
     filter=$1
     shift
     result=()
+
+    # Only allow plain variable names. assign::array refuses others too, but
+    # checking first avoids running the filter for nothing.
+    if [[ "$target" != [a-zA-Z_]* || "$target" == *[!a-zA-Z0-9_]* ]]; then
+        return 1
+    fi
 
     while [[ $# -gt 0 ]]; do
         strict::run returnCode "$filter" "$1"
@@ -125,7 +134,9 @@ array::filter() {
 #       echo "\$index will not be updated"
 #   fi
 #
-# Returns success if $1 is found in the list of other arguments.
+# Returns success if $2 is found in the list of other arguments. Returns false
+# (1) without assigning anything when the variable name is not a plain
+# variable name.
 array::indexOf() {
     local check index needle target
 
@@ -133,6 +144,12 @@ array::indexOf() {
     needle=${2-}
     shift 2
     index=0
+
+    # The name is passed to "local" and assigned by reference, where an
+    # array subscript would be evaluated. Only allow plain variable names.
+    if [[ "$target" != [a-zA-Z_]* || "$target" == *[!a-zA-Z0-9_]* ]]; then
+        return 1
+    fi
 
     for check in "$@"; do
         if [[ "$needle" == "$check" ]]; then
@@ -154,15 +171,30 @@ array::indexOf() {
 # $2    - Joiner
 # $3-$@ - Elements to join
 #
-# Returns nothing.
+# The joiner is used as-is; "%" and "\" in it have no special meaning.
+#
+# Returns nothing. Returns false (1) without assigning anything when the
+# variable name is not a plain variable name.
 array::join() {
-    local joiner result target
+    local format joiner result target
 
     target=${1-}
     joiner=${2-}
     shift
     shift
-    printf -v result "$joiner%s" "$@"
+
+    # The name is passed to "local" and assigned by reference, where an
+    # array subscript would be evaluated. Only allow plain variable names.
+    if [[ "$target" != [a-zA-Z_]* || "$target" == *[!a-zA-Z0-9_]* ]]; then
+        return 1
+    fi
+
+    # The joiner becomes part of the printf format, so escape the
+    # characters printf treats specially. "--" stops a joiner starting with
+    # a hyphen from being read as an option.
+    format=${joiner//\\/\\\\}
+    format=${format//%/%%}
+    printf -v result -- "$format%s" "$@"
     result=${result:${#joiner}}
 
     local "$target" && assign::value "$target" "$result"

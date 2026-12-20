@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+
+# bpm and the library are sourced from paths ShellCheck can not follow.
+# shellcheck disable=SC1091
 . bpm
 bpm::include unittest
 unittest::run
@@ -29,4 +32,16 @@ unittest::case::spaces-found() {
 
 unittest::case::spaces-not-found() {
     ! array::contains one "one one" two
+}
+
+unittest::case::needle-is-not-a-pattern() {
+    ! array::contains "o*" one two
+}
+
+unittest::case::empty-needle-found() {
+    array::contains "" one "" three
+}
+
+unittest::case::empty-needle-not-found() {
+    ! array::contains "" one two
 }
