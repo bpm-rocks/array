@@ -7,6 +7,8 @@ bpm::include unittest
 unittest::run
 
 unittest::setup() {
+    bpm::include assign || return 1
+    bpm::include strict || return 1
     . ../libarray
 }
 

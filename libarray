@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-
-# bpm is found on PATH at runtime, so ShellCheck can not follow it.
-# shellcheck disable=SC1091
-. bpm
-bpm::include assign
-bpm::include strict
+# Array functions. This file only defines functions; it needs the assign and
+# strict libraries, which are listed in bpm.ini. `bpm::include array` and
+# `bpm bundle` load them (and is) first.
 
 
 # Determines if a value is in an array.

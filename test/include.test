@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+
+# bpm is found on PATH at runtime, so ShellCheck can not follow it.
+# shellcheck disable=SC1091
+. bpm
+bpm::include unittest
+unittest::run
+
+# Each test gets a new project that installs this working copy as a folder
+# dependency, so the library is loaded the way users load it. Its
+# dependencies are copied from this repository's bpm-modules folder, so
+# nothing is downloaded.
+unittest::setup() {
+    projectDir=$(mktemp -d) || return 1
+    mkdir "$projectDir/home" "$projectDir/array" || return 1
+    cp ../bpm.ini ../libarray "$projectDir/array/" || return 1
+    cp -R ../bpm-modules/is ../bpm-modules/assign ../bpm-modules/strict "$projectDir/" || return 1
+    printf '[dependencies]\nis=./is\nassign=./assign\nstrict=./strict\narray=./array\n' > "$projectDir/bpm.ini" || return 1
+    # The script's code is written as is, without expanding anything.
+    # shellcheck disable=SC2016
+    printf '%s\n' '#!/usr/bin/env bash' '. bpm' 'bpm::include array' 'short() { [[ "${#1}" -lt 4 ]]; }' 'array::filter f short one three two four' 'array::join j , "${f[@]}"' 'echo "$j"' > "$projectDir/script" || return 1
+    (cd "$projectDir" && HOME="$projectDir/home" bpm install > /dev/null 2>&1)
+}
+
+unittest::teardown() {
+    rm -rf "${projectDir:?}"
+}
+
+unittest::case::bpm-include-loads-the-library-and-dependencies() {
+    local result
+
+    result=$(cd "$projectDir" && HOME="$projectDir/home" "$BASH" ./script)
+    [[ "$result" == "one,two" ]]
+}
+
+unittest::case::loading-runs-no-commands() {
+    local result
+
+    # Without PATH, any external command would fail and print an error.
+    result=$(PATH="" "$BASH" -c '. ../libarray' 2>&1) || return 1
+    [[ -z "$result" ]]
+}
+
+unittest::case::loading-does-not-load-bpm() {
+    PATH="" "$BASH" -c '. ../libarray && declare -F array::join > /dev/null && ! declare -F bpm::include > /dev/null'
+}
+
+unittest::case::bpm-bundle-accepts-the-library() {
+    local result
+
+    (cd "$projectDir" && HOME="$projectDir/home" bpm bundle -o bundled script > /dev/null 2>&1) || return 1
+    result=$(PATH=/bin:/usr/bin "$BASH" "$projectDir/bundled") || return 1
+    [[ "$result" == "one,two" ]]
+}
